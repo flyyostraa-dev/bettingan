@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>BBFS Generator Profesional - LastDigit Guard</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* --- UI styling (pro) --- */
+body {
+  font-family: 'Roboto', sans-serif;
+  background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+  color: #fff;
+  margin: 0;
+  padding: 40px;
+}
+#loginBox {
+  max-width:420px;
+  margin: 80px auto;
+  background: rgba(0,0,0,0.86);
+  padding: 28px;
+  border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0,0,0,0.6);
+  text-align: center;
+}
+#loginBox input { width: 82%; margin-bottom:14px; padding:12px; border-radius:8px; border:none; background:#131313; color:#fff; }
+#loginBox button { padding:10px 18px; border:none; border-radius:8px; cursor:pointer; background:#ff9800; color:#000; font-weight:700; }
+
+.container {
+  max-width: 1000px;
+  margin: auto;
+  background: rgba(0,0,0,0.86);
+  padding: 28px;
+  border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0,0,0,0.6);
+  display: none;
+}
+h2 { color:#ffb74d; text-align:center; margin:0 0 18px; font-size:28px; }
+label { display:block; margin-top:12px; font-weight:600; color:#fff; opacity:0.95; }
+input, textarea {
+  width:100%; padding:12px; margin-top:8px; border-radius:8px; border:none; background:#121212; color:#fff; box-shadow: inset 0 2px 6px rgba(255,255,255,0.02);
+}
+textarea { min-height:140px; font-family:monospace; }
+.controls { display:flex; gap:12px; margin-top:12px; align-items:center; flex-wrap:wrap; }
+button.generate-btn { padding:12px 18px; border-radius:10px; border:none; cursor:pointer; background: linear-gradient(90deg,#ff9800,#ffb74d); color:#000; font-weight:700; }
+button.copy-btn { padding:12px 18px; border-radius:10px; border:none; cursor:pointer; background: linear-gradient(90deg,#4caf50,#81c784); color:#fff; font-weight:700; }
+.help { color:#cfd8dc; font-size:13px; margin-top:8px; }
+
+.results { margin-top:18px; }
+table.history { width:100%; border-collapse:collapse; margin-top:14px; table-layout:fixed; background: rgba(255,255,255,0.03); border-radius:8px; overflow:hidden; }
+table.history th, table.history td { padding:10px; border-bottom:1px solid rgba(255,255,255,0.06); text-align:center; color:#fff; font-weight:500; word-wrap:break-word; }
+table.history th { background: rgba(255,255,255,0.04); color:#ffd08a; font-weight:700; }
+textarea#output { height:200px; margin-top:10px; }
+
+.small { font-size:13px; color:#cfd8dc; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginBox">
+  <h2>Bettingan Generator</h2>
+  <input id="passwordInput" type="password" placeholder="Masukkan password akses" />
+  <div>
+    <button onclick="checkPassword()">Masuk</button>
+  </div>
+  <p id="loginMsg" style="color:#ff8a80; margin-top:12px"></p>
+  <p class="small">Create By : <code>CALVIN</code></p>
+</div>
+
+<!-- MAIN -->
+<div class="container" id="generatorContainer">
+  <h2>Bettingan Generator Profesional — LastDigit Guard</h2>
+
+  <label>Masukkan Nomor BETTING ( contoh : <code>19406</code>):</label>
+  <input id="bbfsInput" placeholder="e.g. 19406" />
+
+  <label>Masukkan Code :</label>
+<textarea id="htmlInput" placeholder="Masukkan Code Disini"></textarea>
+
+  <div class="controls">
+    <button class="generate-btn" onclick="generate()">GENERATE</button>
+    <button class="copy-btn" onclick="copyOutput()">COPY RESULT</button>
+    <div class="help small">Aturan : digit depan mengikuti input; digit tengah acak; digit terakhir dipantau global agar tidak duplicate di semua hasil.</div>
+  </div>
+
+  <div class="results">
+    <h3>Result Code :</h3>
+    <textarea id="output"></textarea>
+
+    <table class="history" id="previewTable" style="display:none;">
+      <thead>
+        <tr><th>No</th><th>Tipe</th><th>Hasil</th></tr>
+      </thead>
+      <tbody id="previewBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+/* ====== CONFIG ====== */
+const ACCESS_PASSWORD = "admin123"; // <--- Ganti password di sini sesuai kebutuhan
+
+/* ====== LOGIN ====== */
+function checkPassword(){
+  const v = document.getElementById('passwordInput').value;
+  const msg = document.getElementById('loginMsg');
+  if(v === ACCESS_PASSWORD){
+    document.getElementById('loginBox').style.display = 'none';
+    document.getElementById('generatorContainer').style.display = 'block';
+  } else {
+    msg.textContent = 'Password salah — Coba lagi.';
+  }
+}
+
+/* ====== HELPERS ====== */
+// ambil angka random 0-9, kecuali daftar exclude
+function pickLastDigit(excludeArray){
+  const excludeSet = new Set(excludeArray.map(x=>String(x)));
+  const pool = [];
+  for(let d=0; d<10; d++){
+    if(!excludeSet.has(String(d))) pool.push(String(d));
+  }
+  if(pool.length === 0){
+    // semua digit sudah dipakai -> fallback: random digit (prefer not equal to last used in excludeArray)
+    // pilih digit yang paling sedikit dipakai sebelumnya (hard fallback: pilih random)
+    return String(Math.floor(Math.random()*10));
+  }
+  // ambil random dari pool
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+// buat angka random tengah (0-9)
+function randDigit(){
+  return String(Math.floor(Math.random()*10));
+}
+
+/* generate satu nomor unik dengan aturan:
+   - firstDigit diberikan (string)
+   - length: panjang nomor (2/3/4)
+   - globalLastDigits: Set (string digits) yang sudah dipakai sebagai last digit (global across all results)
+   - existingNumbers: Set dari seluruh nomor yang sudah dihasilkan (untuk mencegah full-string duplicate)
+   - tries limit untuk menghindari infinite loop
+*/
+function generateOne(firstDigit, length, globalLastDigits, existingNumbers){
+  const MAX_TRIES = 120;
+  let tries = 0;
+  while(tries++ < MAX_TRIES){
+    let arr = [String(firstDigit)];
+    // isi tengah acak (bisa 0-9)
+    for(let i=1; i<length-1; i++){
+      arr.push(randDigit());
+    }
+    // pilih last digit yang belum ada di globalLastDigits
+    let last = pickLastDigit(Array.from(globalLastDigits));
+    // pastikan last tidak sama dengan first (hindari twin single number like 1xxx1)
+    if(last === arr[0]){
+      // coba cari alternatif yang berbeda dari first
+      let alt = null;
+      for(let d=0; d<10; d++){
+        if(String(d) !== arr[0] && !globalLastDigits.has(String(d))){
+          alt = String(d);
+          break;
+        }
+      }
+      if(alt !== null) last = alt;
+      else {
+        // fallback: choose any digit != first
+        do { last = String(Math.floor(Math.random()*10)); } while(last === arr[0]);
+      }
+    }
+    arr.push(last);
+    const candidate = arr.join('');
+    if(existingNumbers.has(candidate)) continue; // sudah ada full duplicate, coba lagi
+    // lulus uji -> kembalikan
+    return {number: candidate, lastDigit: last};
+  }
+  // jika gagal setelah banyak coba, kembalikan null (caller harus handle)
+  return null;
+}
+
+/* ====== MAIN GENERATE ====== */
+function generate(){
+  const input = document.getElementById('bbfsInput').value.trim();
+  const template = document.getElementById('htmlInput').value;
+  if(!input || input.length === 0){
+    alert('Masukkan nomor BBFS dulu ( misal: 19406 )');
+    return;
+  }
+  // normalisasi digits array (pakai karakter, jangan integer agar konsisten)
+  const digits = input.split('').filter(ch => ch !== '');
+  if(digits.length === 0){
+    alert('Input tidak valid.');
+    return;
+  }
+
+  // global sets
+  const globalLastDigits = new Set();   // pantau semua digit terakhir yang sudah dipakai (string)
+  const existingNumbers = new Set();    // full-string yang sudah dibuat
+
+  const res4D = [];
+  const res3D = [];
+  const res2D = [];
+
+  // -- generate 4D (5 angka) --
+  for(let i=0; i<5; i++){
+    const first = digits[i % digits.length]; // front mengikuti input (cyclic)
+    const gen = generateOne(first, 4, globalLastDigits, existingNumbers);
+    if(!gen){
+      // fallback: try to create with any first from digits
+      let ok = null;
+      for(let f of digits){
+        const alt = generateOne(f, 4, globalLastDigits, existingNumbers);
+        if(alt){ ok = alt; break; }
+      }
+      if(!ok){
+        alert('Gagal generate 4D (kehabisan opsi). Coba angka input lain.');
+        return;
+      } else {
+        res4D.push(ok.number);
+        existingNumbers.add(ok.number);
+        globalLastDigits.add(ok.lastDigit);
+      }
+    } else {
+      res4D.push(gen.number);
+      existingNumbers.add(gen.number);
+      globalLastDigits.add(gen.lastDigit);
+    }
+  }
+
+  // -- generate 3D (4 angka) --
+  for(let i=0; i<4; i++){
+    const first = digits[i % digits.length];
+    const gen = generateOne(first, 3, globalLastDigits, existingNumbers);
+    if(!gen){
+      // try other firsts
+      let ok = null;
+      for(let f of digits){
+        const alt = generateOne(f, 3, globalLastDigits, existingNumbers);
+        if(alt){ ok = alt; break; }
+      }
+      if(!ok){
+        alert('Gagal generate 3D (kehabisan opsi). Coba angka input lain.');
+        return;
+      } else {
+        res3D.push(ok.number);
+        existingNumbers.add(ok.number);
+        globalLastDigits.add(ok.lastDigit);
+      }
+    } else {
+      res3D.push(gen.number);
+      existingNumbers.add(gen.number);
+      globalLastDigits.add(gen.lastDigit);
+    }
+  }
+
+  // -- generate 2D (3 angka) --
+  for(let i=0; i<3; i++){
+    const first = digits[i % digits.length];
+    const gen = generateOne(first, 2, globalLastDigits, existingNumbers);
+    if(!gen){
+      // try other firsts
+      let ok = null;
+      for(let f of digits){
+        const alt = generateOne(f, 2, globalLastDigits, existingNumbers);
+        if(alt){ ok = alt; break; }
+      }
+      if(!ok){
+        alert('Gagal generate 2D (kehabisan opsi). Coba angka input lain.');
+        return;
+      } else {
+        res2D.push(ok.number);
+        existingNumbers.add(ok.number);
+        globalLastDigits.add(ok.lastDigit);
+      }
+    } else {
+      res2D.push(gen.number);
+      existingNumbers.add(gen.number);
+      globalLastDigits.add(gen.lastDigit);
+    }
+  }
+
+  // prepare result injection and preview
+  const t4 = 2000, t3 = 3000, t2 = 5000;
+  const total = t4*res4D.length + t3*res3D.length + t2*res2D.length;
+
+  // inject into template - replace first matched <tr> cells
+  let resultHTML = template
+    .replace(/<tr><td align="center">4D<\/td><td>.*?<\/td>/, `<tr><td align="center">4D</td><td>${res4D.join(' , ')} , </td><td align="center">@${t4.toLocaleString()}</td><td align="center">0.00%</td><td align="center">${t4} X ${res4D.length} = ${(t4*res4D.length).toLocaleString()}</td></tr>`)
+    .replace(/<tr><td align="center">3D<\/td><td>.*?<\/td>/, `<tr><td align="center">3D</td><td>${res3D.join(' , ')} , </td><td align="center">@${t3.toLocaleString()}</td><td align="center">0.00%</td><td align="center">${t3} X ${res3D.length} = ${(t3*res3D.length).toLocaleString()}</td></tr>`)
+    .replace(/<tr><td align="center">2D<\/td><td>.*?<\/td>/, `<tr><td align="center">2D</td><td>${res2D.join(' , ')} , </td><td align="center">@${t2.toLocaleString()}</td><td align="center">0.00%</td><td align="center">${t2} X ${res2D.length} = ${(t2*res2D.length).toLocaleString()}</td></tr>`)
+    .replace(/<td colspan="4" align="center">Total Bayar Pemain : <\/td>\s*<td>.*?<\/td>/, `<td colspan="4" align="center">Total Bayar Pemain : </td><td>${total.toLocaleString()}</td>`);
+
+  document.getElementById('output').value = resultHTML;
+
+  // show preview table (readable)
+  const previewTable = document.getElementById('previewTable');
+  const previewBody = document.getElementById('previewBody');
+  previewBody.innerHTML = '';
+  previewTable.style.display = 'table';
+  previewBody.insertAdjacentHTML('beforeend', `<tr><td>1</td><td>4D</td><td>${res4D.join(' , ')}</td></tr>`);
+  previewBody.insertAdjacentHTML('beforeend', `<tr><td>2</td><td>3D</td><td>${res3D.join(' , ')}</td></tr>`);
+  previewBody.insertAdjacentHTML('beforeend', `<tr><td>3</td><td>2D</td><td>${res2D.join(' , ')}</td></tr>`);
+}
+
+/* copy to clipboard */
+function copyOutput(){
+  const out = document.getElementById('output');
+  out.select();
+  try {
+    document.execCommand('copy');
+    alert('Hasil berhasil disalin ke clipboard.');
+  } catch(e){
+    alert('Tidak bisa copy otomatis — silakan seleksi dan copy manual hasil pada kotak.');
+  }
+}
+</script>
+</body>
+</html>
